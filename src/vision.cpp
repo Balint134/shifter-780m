@@ -582,7 +582,10 @@ void VisionModel::encode_rgb_u8(const uint8_t *rgb, uint32_t width, uint32_t hei
     gpu_.barrier();
 
     gemm(pfx + "ffn_down.weight", R("ffn"), R("x"), nPatches, pfx + "ffn_down.bias", R("x"));
-    gpu_.barrier();
+    // Bound each submission to one layer to avoid long GPU jobs on large images.
+    gpu_.submit_wait();
+    // Continue on the same queue with a barrier for the previous layer's writes.
+    gpu_.begin_cont();
   }
 
   // Post-LN per patch -> x holds [nUnits, 4 * hidden_] already contiguous in 2x2 merge order.
